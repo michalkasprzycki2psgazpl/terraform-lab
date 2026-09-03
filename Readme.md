@@ -1,4 +1,4 @@
-# 🛒 Azure Python Web App + Terraform + Azure DevOps
+# 🛒 Azure Python Web App + Terraform + GitHub Actions
 
 **Fully automated deployment of a Python Flask web app with Azure App Service, Key Vault integration, Application Insights, and GitHub Actions multi-stage pipeline.**
 
@@ -10,7 +10,7 @@
 /
 ├── .github/
 │   └── workflows/
-│        └── rpipeline.yaml   # GitHub Actions pipeline (build + terraform + deploy)
+│        └── pipeline.yaml   # GitHub Actions pipeline (build + terraform + deploy)
 │
 ├── app/
 │   ├── app.py                # Flask application with shopping list + Key Vault secrets
