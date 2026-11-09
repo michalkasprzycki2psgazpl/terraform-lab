@@ -31,7 +31,22 @@ output "name" {
   description = "Key Vault name"
 }
 
+output "location" {
+  value       = azurerm_key_vault.this.location
+  description = "Key Vault Azure region."
+}
+
 output "vault_uri" {
   value       = azurerm_key_vault.this.vault_uri
   description = "Key Vault URI"
+}
+
+output "rbac_authorization_enabled" {
+  value       = azurerm_key_vault.this.rbac_authorization_enabled
+  description = "Whether Key Vault uses Azure RBAC for data-plane access."
+}
+
+output "purge_protection_enabled" {
+  value       = azurerm_key_vault.this.purge_protection_enabled
+  description = "Whether Key Vault purge protection is enabled."
 }

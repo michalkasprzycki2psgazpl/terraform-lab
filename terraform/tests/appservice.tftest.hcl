@@ -106,8 +106,8 @@ run "app_service_uses_managed_identity_and_key_vault_reference" {
   }
 
   assert {
-    condition     = startswith(azurerm_linux_web_app.app.app_settings["TRAINING_SECRET"], "@Microsoft.KeyVault(SecretUri=")
-    error_message = "The training secret must be exposed through a Key Vault reference"
+    condition     = azurerm_linux_web_app.app.app_settings["TRAINING_SECRET"] == "@Microsoft.KeyVault(SecretUri=https://ghashopdemokv.vault.azure.net/secrets/training-secret/)"
+    error_message = "The training secret must use a versionless Key Vault reference"
   }
 
   assert {
@@ -118,5 +118,72 @@ run "app_service_uses_managed_identity_and_key_vault_reference" {
   assert {
     condition     = module.keyvault_secret_writer_rbac.role_definition_name == "Key Vault Secrets Officer"
     error_message = "The Terraform identity must be able to manage the training secret"
+  }
+}
+
+run "key_vault_enforces_rbac_and_purge_protection" {
+  command = plan
+
+  variables {
+    subscription_id       = "63abcf25-b8df-4c76-8b31-5004c9ba37cd"
+    rg_name               = "ghashopdemo-rg"
+    location              = "westeurope"
+    prefix                = "ghashopdemo"
+    os_type               = "Linux"
+    sku_name              = "F1"
+    demo_secret_value     = "test-only-value"
+    key_vault_name        = "ghashopdemokv"
+    key_vault_secret_name = "training-secret"
+  }
+
+  assert {
+    condition     = module.keyvault.rbac_authorization_enabled == true
+    error_message = "Key Vault must use Azure RBAC authorization"
+  }
+
+  assert {
+    condition     = module.keyvault.purge_protection_enabled == true
+    error_message = "Key Vault purge protection must be enabled"
+  }
+}
+
+run "resources_use_configured_region" {
+  command = plan
+
+  variables {
+    subscription_id       = "63abcf25-b8df-4c76-8b31-5004c9ba37cd"
+    rg_name               = "ghashopdemo-rg"
+    location              = "northeurope"
+    prefix                = "ghashopdemo"
+    os_type               = "Linux"
+    sku_name              = "F1"
+    demo_secret_value     = "test-only-value"
+    key_vault_name        = "ghashopdemokv"
+    key_vault_secret_name = "training-secret"
+  }
+
+  assert {
+    condition     = azurerm_service_plan.asp.location == "northeurope"
+    error_message = "App Service Plan must use the configured region"
+  }
+
+  assert {
+    condition     = azurerm_linux_web_app.app.location == "northeurope"
+    error_message = "App Service must use the configured region"
+  }
+
+  assert {
+    condition     = azurerm_log_analytics_workspace.law.location == "northeurope"
+    error_message = "Log Analytics must use the configured region"
+  }
+
+  assert {
+    condition     = azurerm_application_insights.ai.location == "northeurope"
+    error_message = "Application Insights must use the configured region"
+  }
+
+  assert {
+    condition     = module.keyvault.location == "northeurope"
+    error_message = "Key Vault must use the configured region"
   }
 }
