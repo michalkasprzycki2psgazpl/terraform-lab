@@ -1,3 +1,13 @@
+terraform {
+  required_version = ">= 1.5"
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.57"
+    }
+  }
+}
+
 resource "azurerm_key_vault" "this" {
   name                          = var.name
   location                      = var.location

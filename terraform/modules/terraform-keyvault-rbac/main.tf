@@ -1,3 +1,13 @@
+terraform {
+  required_version = ">= 1.5"
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.57"
+    }
+  }
+}
+
 resource "azurerm_role_assignment" "secrets_user" {
   name                 = uuidv5("url", "${var.key_vault_id}/${var.principal_id}/Key Vault Secrets User")
   scope                = var.key_vault_id
