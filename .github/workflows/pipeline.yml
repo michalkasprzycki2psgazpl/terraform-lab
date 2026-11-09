@@ -2,14 +2,14 @@ name: Build-Terraform-Deploy
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "terraform-upd"]
   workflow_dispatch:
     inputs:
       runTerraformApply:
         description: "Terraform apply"
         required: true
         type: boolean
-        default: true
+        default: false
       runTerraformDestroy:
         description: "Terraform destroy"
         required: false
@@ -19,7 +19,7 @@ on:
         description: "Deploy app"
         required: true
         type: boolean
-        default: true
+        default: false
 
 env:
   PYTHON_VERSION: "3.11"
