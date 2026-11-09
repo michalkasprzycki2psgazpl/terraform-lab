@@ -68,6 +68,33 @@ run "app_service_uses_managed_identity_and_key_vault_reference" {
     key_vault_secret_name = "training-secret"
   }
 
+  override_resource {
+    target          = azurerm_user_assigned_identity.app
+    override_during = plan
+    values = {
+      id = "/subscriptions/63abcf25-b8df-4c76-8b31-5004c9ba37cd/resourceGroups/ghashopdemo-rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/ghashopdemo-app-identity"
+    }
+  }
+
+  override_module {
+    target          = module.keyvault
+    override_during = plan
+    outputs = {
+      id        = "/subscriptions/63abcf25-b8df-4c76-8b31-5004c9ba37cd/resourceGroups/ghashopdemo-rg/providers/Microsoft.KeyVault/vaults/ghashopdemokv"
+      name      = "ghashopdemokv"
+      vault_uri = "https://ghashopdemokv.vault.azure.net/"
+    }
+  }
+
+  override_resource {
+    target          = azurerm_application_insights.ai
+    override_during = plan
+    values = {
+      connection_string   = "InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=https://example.invalid/"
+      instrumentation_key = "00000000-0000-0000-0000-000000000000"
+    }
+  }
+
   assert {
     condition     = azurerm_linux_web_app.app.identity[0].type == "UserAssigned"
     error_message = "App Service must use a user-assigned managed identity"

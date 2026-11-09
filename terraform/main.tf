@@ -36,6 +36,10 @@ module "keyvault_secret" {
 }
 
 ## WEBAPP ##################################################################
+locals {
+  training_secret_uri = "https://${var.key_vault_name}.vault.azure.net/secrets/${var.key_vault_secret_name}/"
+}
+
 resource "azurerm_service_plan" "asp" {
   name                = "${var.prefix}-asp"
   location            = var.location
@@ -79,7 +83,7 @@ resource "azurerm_linux_web_app" "app" {
     # "APPLICATIONINSIGHTS_CONNECTION_STRING" = "InstrumentationKey=${azurerm_application_insights.ai.instrumentation_key}"
     "PYTHON_VERSION"                 = "3.11"
     "KEYVAULT_URI"                   = module.keyvault.vault_uri
-    "TRAINING_SECRET"                = "@Microsoft.KeyVault(SecretUri=${module.keyvault_secret.secret_uri})"
+    "TRAINING_SECRET"                = "@Microsoft.KeyVault(SecretUri=${local.training_secret_uri})"
     "SCM_DO_BUILD_DURING_DEPLOYMENT" = true
   }
 
