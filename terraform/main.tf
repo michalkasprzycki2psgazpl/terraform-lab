@@ -17,11 +17,29 @@ module "rg" {
   tags     = var.tags
 }
 
+## KEY VAULT ###############################################################
+module "keyvault" {
+  source              = "./modules/terraform-keyvault"
+  name                = var.key_vault_name
+  location            = var.location
+  resource_group_name = module.rg.rg_name
+  tenant_id           = data.azurerm_client_config.current.tenant_id
+  tags                = var.tags
+}
+
+module "keyvault_secret" {
+  source       = "./modules/terraform-keyvault-secret"
+  key_vault_id = module.keyvault.id
+  name         = var.key_vault_secret_name
+  value        = var.demo_secret_value
+  depends_on   = [module.keyvault_secret_writer_rbac]
+}
+
 ## WEBAPP ##################################################################
 resource "azurerm_service_plan" "asp" {
   name                = "${var.prefix}-asp"
   location            = var.location
-  resource_group_name = var.rg_name # normally I could add indirect reference module.rg.name instead of var.rg_name but it WILL NOT use tfvars then
+  resource_group_name = module.rg.rg_name
   os_type             = var.os_type
   sku_name            = var.sku_name
 }
@@ -29,12 +47,16 @@ resource "azurerm_service_plan" "asp" {
 resource "azurerm_linux_web_app" "app" {
   name                = "${var.prefix}-app"
   location            = var.location
-  resource_group_name = var.rg_name
+  resource_group_name = module.rg.rg_name
   service_plan_id     = azurerm_service_plan.asp.id
   https_only          = true
 
+  identity {
+    type = "SystemAssigned"
+  }
+
   site_config {
-    always_on = false
+    always_on = var.sku_name == "F1" ? false : true
     application_stack {
       python_version = "3.11"
     }
@@ -46,7 +68,8 @@ resource "azurerm_linux_web_app" "app" {
     "APPINSIGHTS_INSTRUMENTATIONKEY"        = azurerm_application_insights.ai.instrumentation_key
     # "APPLICATIONINSIGHTS_CONNECTION_STRING" = "InstrumentationKey=${azurerm_application_insights.ai.instrumentation_key}"
     "PYTHON_VERSION"                 = "3.11"
-    "KEYVAULT_URI"                   = data.azurerm_key_vault.kv.vault_uri
+    "KEYVAULT_URI"                   = module.keyvault.vault_uri
+    "TRAINING_SECRET"                = "@Microsoft.KeyVault(SecretUri=${module.keyvault_secret.secret_uri})"
     "SCM_DO_BUILD_DURING_DEPLOYMENT" = true
   }
 
@@ -55,11 +78,25 @@ resource "azurerm_linux_web_app" "app" {
   depends_on = [azurerm_service_plan.asp, azurerm_application_insights.ai]
 }
 
+module "keyvault_rbac" {
+  source               = "./modules/terraform-keyvault-rbac"
+  key_vault_id         = module.keyvault.id
+  principal_id         = azurerm_linux_web_app.app.identity[0].principal_id
+  role_definition_name = "Key Vault Secrets User"
+}
+
+module "keyvault_secret_writer_rbac" {
+  source               = "./modules/terraform-keyvault-rbac"
+  key_vault_id         = module.keyvault.id
+  principal_id         = data.azurerm_client_config.current.object_id
+  role_definition_name = "Key Vault Secrets Officer"
+}
+
 ## LAW ####################################################################
 resource "azurerm_log_analytics_workspace" "law" {
   name                = "${var.prefix}-law"
   location            = var.location
-  resource_group_name = var.rg_name # direct reference to var.rg_name
+  resource_group_name = module.rg.rg_name
 
   sku               = "PerGB2018" #Free <-- not free anymore
   retention_in_days = var.retention_in_days
@@ -69,7 +106,7 @@ resource "azurerm_log_analytics_workspace" "law" {
 resource "azurerm_application_insights" "ai" {
   name                = "${var.prefix}-ai"
   location            = var.location
-  resource_group_name = var.rg_name
+  resource_group_name = module.rg.rg_name
 
   application_type = "web"
   workspace_id     = azurerm_log_analytics_workspace.law.id
@@ -83,15 +120,9 @@ resource "azurerm_application_insights" "ai" {
 ## SA #####################################################################
 module "sa" {
   source                         = "./modules/terraform-storage"
-  rg_name                        = var.rg_name
+  rg_name                        = module.rg.rg_name
   storage_account_name           = var.storage_account_name
   contianer_storage_account_name = var.contianer_storage_account_name
   location                       = var.location
-}
-
-## SANDBOX ###############################################################
-resource "azurerm_resource_group" "rg" {
-  name     = var.dummy_rg == null ? "dummy_rg_pusta" : "dummy_rg_niepusta"
-  location = var.location
-  tags     = var.tags
+  tags                           = var.tags
 }

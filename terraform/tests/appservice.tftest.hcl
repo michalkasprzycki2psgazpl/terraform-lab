@@ -4,7 +4,7 @@
 # Created by: Przemyslaw Chmielecki
 # Modified on: 2026.01.07
 # Modified by: Przemyslaw Chmielecki
-  
+
 # WORKS!
 
 #1 Testcase
@@ -13,12 +13,15 @@ run "app_service_plan_sku" {
 
   # Needed to be injected for tests needs (cannot get from variables.tf or dev.tfvars)
   variables {
-    subscription_id = "63abcf25-b8df-4c76-8b31-5004c9ba37cd" #PAYG
-    rg_name         = "ghashopdemo-rg"
-    location        = "westeurope"
-    prefix          = "ghashopdemo"
-    os_type         = "Linux"
-    sku_name        = "F1"
+    subscription_id       = "63abcf25-b8df-4c76-8b31-5004c9ba37cd" #PAYG
+    rg_name               = "ghashopdemo-rg"
+    location              = "westeurope"
+    prefix                = "ghashopdemo"
+    os_type               = "Linux"
+    sku_name              = "F1"
+    demo_secret_value     = "test-only-value"
+    key_vault_name        = "ghashopdemokv"
+    key_vault_secret_name = "training-secret"
   }
 
   assert {
@@ -30,19 +33,58 @@ run "app_service_plan_sku" {
 #2 Testcase
 run "app_service_https_only" {
   command = plan
-  
+
   # Needed to be injected for tests needs (cannot get from variables.tf or dev.tfvars)
   variables {
-    subscription_id = "63abcf25-b8df-4c76-8b31-5004c9ba37cd" #PAYG
-    rg_name         = "ghashopdemo-rg"
-    location        = "westeurope"
-    prefix          = "ghashopdemo"
-    os_type         = "Linux"
-    sku_name        = "F1"
+    subscription_id       = "63abcf25-b8df-4c76-8b31-5004c9ba37cd" #PAYG
+    rg_name               = "ghashopdemo-rg"
+    location              = "westeurope"
+    prefix                = "ghashopdemo"
+    os_type               = "Linux"
+    sku_name              = "F1"
+    demo_secret_value     = "test-only-value"
+    key_vault_name        = "ghashopdemokv"
+    key_vault_secret_name = "training-secret"
   }
 
   assert {
     condition     = azurerm_linux_web_app.app.https_only == true
     error_message = "HTTPS must be enabled"
+  }
+}
+
+run "app_service_uses_managed_identity_and_key_vault_reference" {
+  command = plan
+
+  variables {
+    subscription_id       = "63abcf25-b8df-4c76-8b31-5004c9ba37cd"
+    rg_name               = "ghashopdemo-rg"
+    location              = "westeurope"
+    prefix                = "ghashopdemo"
+    os_type               = "Linux"
+    sku_name              = "F1"
+    demo_secret_value     = "test-only-value"
+    key_vault_name        = "ghashopdemokv"
+    key_vault_secret_name = "training-secret"
+  }
+
+  assert {
+    condition     = azurerm_linux_web_app.app.identity[0].type == "SystemAssigned"
+    error_message = "App Service must use a system-assigned managed identity"
+  }
+
+  assert {
+    condition     = startswith(azurerm_linux_web_app.app.app_settings["TRAINING_SECRET"], "@Microsoft.KeyVault(SecretUri=")
+    error_message = "The training secret must be exposed through a Key Vault reference"
+  }
+
+  assert {
+    condition     = module.keyvault_rbac.role_definition_name == "Key Vault Secrets User"
+    error_message = "The App Service identity must receive read-only access to Key Vault secrets"
+  }
+
+  assert {
+    condition     = module.keyvault_secret_writer_rbac.role_definition_name == "Key Vault Secrets Officer"
+    error_message = "The Terraform identity must be able to manage the training secret"
   }
 }

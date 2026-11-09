@@ -5,7 +5,5 @@
 # Modified on:
 # Modified by:
 
-data "azurerm_key_vault" "kv" {
-  name                = "sages-ado-kv"
-  resource_group_name = "sages-ado-kv"
+data "azurerm_client_config" "current" {
 }

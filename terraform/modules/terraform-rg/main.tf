@@ -21,3 +21,8 @@ resource "azurerm_resource_group" "rg" {
   location = var.location
   tags     = var.tags
 }
+
+output "rg_name" {
+  value       = azurerm_resource_group.rg.name
+  description = "Resource Group name"
+}

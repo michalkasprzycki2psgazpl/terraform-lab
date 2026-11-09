@@ -57,6 +57,27 @@ variable "retention_in_days" {
   }
 }
 
+variable "demo_secret_value" {
+  description = "Training-only value stored in Key Vault; Terraform state contains the value."
+  type        = string
+  sensitive   = true
+}
+
+variable "key_vault_name" {
+  description = "Globally unique name of the Key Vault for this environment."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-zA-Z0-9-]{3,24}$", var.key_vault_name))
+    error_message = "key_vault_name must be 3-24 characters and contain only letters, numbers, or hyphens."
+  }
+}
+
+variable "key_vault_secret_name" {
+  description = "Name of the training secret stored in Key Vault."
+  type        = string
+}
+
 variable "storage_account_name" {
   description = "The name of the storage account"
   type        = string
@@ -122,9 +143,4 @@ variable "sku_name" {
 variable "tags" {
   type    = map(string)
   default = {}
-}
-
-variable "dummy_rg" {
-  type    = string
-  default = null
 }

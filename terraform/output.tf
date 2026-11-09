@@ -6,8 +6,18 @@
 # Modified by: Przemyslaw Chmielecki
 
 output "rg_name" {
-  value       = module.rg #module.rg.rg_name
+  value       = module.rg.rg_name
   description = "ResourceGroup name"
+}
+
+output "key_vault_name" {
+  value       = module.keyvault.name
+  description = "Key Vault name"
+}
+
+output "key_vault_uri" {
+  value       = module.keyvault.vault_uri
+  description = "Key Vault URI"
 }
 
 output "appservice_plan_name" {
