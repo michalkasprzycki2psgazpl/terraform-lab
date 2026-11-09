@@ -54,7 +54,9 @@ def add():
 
 @app.route("/reveal-budget", methods=["POST"])
 def reveal_budget():
+  # App Service resolves the Key Vault reference and exposes the value here.
     budget = os.environ.get("TRAINING_SECRET", "")
+  # Never display a literal Key Vault reference if resolution has not completed.
     if not budget or budget.startswith("@Microsoft.KeyVault("):
         abort(503)
 

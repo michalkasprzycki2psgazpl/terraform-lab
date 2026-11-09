@@ -143,7 +143,18 @@ jobs:
         working-directory: ${{ env.TERRAFORM_DIR }}
         run: terraform test
 
-      # TERRATEST is executed after deployment in the deploy job.
+      # TERRATEST checks the currently deployed app before this run's apply.
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache-dependency-path: terratest/go.sum
+
+      - name: Run Terratest
+        working-directory: terratest
+        env:
+          RUN_TERRATEST: "true"
+        run: go test -v ./...
 
       #########################################################################
       # TF APPLY OR DESTROY
@@ -166,20 +177,6 @@ jobs:
     needs: terraform
     if: ${{ github.event.inputs.deployApp == 'true' }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.17.1
-
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.27.3"
-          cache-dependency-path: terratest/go.sum
-
       - name: Azure Login
         uses: azure/login@v2
         with:
@@ -196,9 +193,5 @@ jobs:
           app-name: ${{ env.AZURE_APP_NAME }}
           package: ${{ env.ZIP_NAME }}
 
-      # TERRATEST
-      - name: Verify budget secret reveal
-        working-directory: terratest
-        env:
-          RUN_TERRATEST: "true"
-        run: go test -v ./...
+# This job runs only when workflow_dispatch sets deployApp to true.
+
