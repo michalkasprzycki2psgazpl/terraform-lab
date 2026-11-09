@@ -44,6 +44,13 @@ resource "azurerm_service_plan" "asp" {
   sku_name            = var.sku_name
 }
 
+resource "azurerm_user_assigned_identity" "app" {
+  name                = "${var.prefix}-app-identity"
+  location            = var.location
+  resource_group_name = module.rg.rg_name
+  tags                = var.tags
+}
+
 resource "azurerm_linux_web_app" "app" {
   name                = "${var.prefix}-app"
   location            = var.location
@@ -52,8 +59,11 @@ resource "azurerm_linux_web_app" "app" {
   https_only          = true
 
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.app.id]
   }
+
+  key_vault_reference_identity_id = azurerm_user_assigned_identity.app.id
 
   site_config {
     always_on = var.sku_name == "F1" ? false : true
@@ -75,13 +85,13 @@ resource "azurerm_linux_web_app" "app" {
 
   tags = var.tags
 
-  depends_on = [azurerm_service_plan.asp, azurerm_application_insights.ai]
+  depends_on = [azurerm_service_plan.asp, azurerm_application_insights.ai, module.keyvault_rbac]
 }
 
 module "keyvault_rbac" {
   source               = "./modules/terraform-keyvault-rbac"
   key_vault_id         = module.keyvault.id
-  principal_id         = azurerm_linux_web_app.app.identity[0].principal_id
+  principal_id         = azurerm_user_assigned_identity.app.principal_id
   role_definition_name = "Key Vault Secrets User"
 }
 

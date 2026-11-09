@@ -69,8 +69,13 @@ run "app_service_uses_managed_identity_and_key_vault_reference" {
   }
 
   assert {
-    condition     = azurerm_linux_web_app.app.identity[0].type == "SystemAssigned"
-    error_message = "App Service must use a system-assigned managed identity"
+    condition     = azurerm_linux_web_app.app.identity[0].type == "UserAssigned"
+    error_message = "App Service must use a user-assigned managed identity"
+  }
+
+  assert {
+    condition     = azurerm_linux_web_app.app.key_vault_reference_identity_id == azurerm_user_assigned_identity.app.id
+    error_message = "App Service Key Vault references must use its user-assigned identity"
   }
 
   assert {
