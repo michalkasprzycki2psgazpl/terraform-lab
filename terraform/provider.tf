@@ -6,11 +6,11 @@
 # Modified by: Przemyslaw Chmielecki
 
 terraform {
-  required_version = ">= 1.5" # TF version
-  required_providers {        # Azure RM provider version
+  required_version = ">= 1.11.0, < 2.0.0"
+  required_providers { # Azure RM provider version
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~>4.57"
+      version = ">= 4.81.0, < 5.0.0"
     }
   }
   # External tfstate location (Azure)

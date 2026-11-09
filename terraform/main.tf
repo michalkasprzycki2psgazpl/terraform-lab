@@ -27,6 +27,17 @@ module "keyvault" {
   tags                = var.tags
 }
 
+## AVM: SEPARATE EMPTY SANDBOX RESOURCE GROUP (NO BILLABLE RESOURCES) ######
+module "avm_example_rg" {
+  source  = "Azure/avm-res-resources-resourcegroup/azurerm"
+  version = "0.5.0"
+
+  name             = "${var.prefix}-avm-example-rg"
+  location         = var.location
+  tags             = var.tags
+  enable_telemetry = false
+}
+
 module "keyvault_secret" {
   source       = "./modules/terraform-keyvault-secret"
   key_vault_id = module.keyvault.id
@@ -125,8 +136,8 @@ resource "azurerm_application_insights" "ai" {
   application_type = "web"
   workspace_id     = azurerm_log_analytics_workspace.law.id
 
-  daily_data_cap_in_gb                  = 0.1
-  daily_data_cap_notifications_disabled = true
+  daily_data_cap_in_gb                 = 0.1
+  daily_data_cap_notifications_enabled = false
 
   depends_on = [azurerm_log_analytics_workspace.law]
 }

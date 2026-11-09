@@ -48,7 +48,12 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r app/requirements.txt --target ./app/_packages || true
+          pip install -r app/requirements.txt --target ./app/_packages
+
+      - name: Test Flask app
+        env:
+          PYTHONPATH: app/_packages:app
+        run: python -m unittest discover -s app/tests -v
 
       - name: Archive app into ZIP
         run: |
@@ -78,6 +83,8 @@ jobs:
       #########################################################################
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
 
       - name: Setup TFLint
         uses: terraform-linters/setup-tflint@v4
@@ -136,18 +143,7 @@ jobs:
         working-directory: ${{ env.TERRAFORM_DIR }}
         run: terraform test
 
-      # TERRATEST
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.27.3"
-          cache-dependency-path: terratest/go.sum
-
-      - name: Run Terratest
-        working-directory: terratest
-        env:
-          RUN_TERRATEST: "true"
-        run: go test -v ./...
+      # TERRATEST is executed after deployment in the deploy job.
 
       #########################################################################
       # TF APPLY OR DESTROY
@@ -170,6 +166,20 @@ jobs:
     needs: terraform
     if: ${{ github.event.inputs.deployApp == 'true' }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache-dependency-path: terratest/go.sum
+
       - name: Azure Login
         uses: azure/login@v2
         with:
@@ -185,3 +195,10 @@ jobs:
         with:
           app-name: ${{ env.AZURE_APP_NAME }}
           package: ${{ env.ZIP_NAME }}
+
+      # TERRATEST
+      - name: Verify budget secret reveal
+        working-directory: terratest
+        env:
+          RUN_TERRATEST: "true"
+        run: go test -v ./...

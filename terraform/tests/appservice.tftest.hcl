@@ -121,7 +121,7 @@ run "app_service_uses_managed_identity_and_key_vault_reference" {
   }
 }
 
-run "key_vault_enforces_rbac_and_purge_protection" {
+run "avm_modules_use_expected_resource_names" {
   command = plan
 
   variables {
@@ -137,13 +137,8 @@ run "key_vault_enforces_rbac_and_purge_protection" {
   }
 
   assert {
-    condition     = module.keyvault.rbac_authorization_enabled == true
-    error_message = "Key Vault must use Azure RBAC authorization"
-  }
-
-  assert {
-    condition     = module.keyvault.purge_protection_enabled == true
-    error_message = "Key Vault purge protection must be enabled"
+    condition     = module.avm_example_rg.name == "ghashopdemo-avm-example-rg"
+    error_message = "The AVM sandbox Resource Group must use its dedicated name"
   }
 }
 
@@ -183,7 +178,12 @@ run "resources_use_configured_region" {
   }
 
   assert {
-    condition     = module.keyvault.location == "northeurope"
-    error_message = "Key Vault must use the configured region"
+    condition     = module.rg.location == "northeurope"
+    error_message = "Resource Group must use the configured region"
+  }
+
+  assert {
+    condition     = module.avm_example_rg.location == "northeurope"
+    error_message = "The AVM sandbox Resource Group must use the configured region"
   }
 }

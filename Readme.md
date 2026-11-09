@@ -153,3 +153,11 @@ After deployment:
 | Monitoring    | Application Insights               |
 | CI/CD         | Azure DevOps YAML Pipelines        |
 | State Backend | Azure Storage (remote tfstate)     |
+
+## Current Demo Notes
+
+- The workflow uses Terraform 1.17.1 and AzureRM 4.x to meet the current AVM module requirements.
+- The AVM example creates a separate, empty resource group named `<prefix>-avm-example-rg`; it does not replace the application's existing resource group and contains no billable services.
+- The Flask page reveals `TRAINING_SECRET` only after a POST to the Reveal budget button. Configure the GitHub Actions secret `DEMO_SECRET_VALUE` with a dummy value such as `budget=100USD`.
+- The demo App Service is public and the button has no user authentication, so never use a real or confidential value. Terraform also stores this secret in its state.
+- The existing Key Vault, Log Analytics workspace and Storage account may still incur Azure charges; the F1 App Service Plan does not make the entire stack free.

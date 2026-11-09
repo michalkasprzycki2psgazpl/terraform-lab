@@ -7,11 +7,11 @@
 
 # TF and Provider version - needed for TFLint
 terraform {
-  required_version = ">= 1.5" # TF version
-  required_providers {        # Azure RM provider version
+  required_version = ">= 1.11.0, < 2.0.0"
+  required_providers { # Azure RM provider version
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~>4.57"
+      version = ">= 4.81.0, < 5.0.0"
     }
   }
 }
@@ -25,4 +25,9 @@ resource "azurerm_resource_group" "rg" {
 output "rg_name" {
   value       = azurerm_resource_group.rg.name
   description = "Resource Group name"
+}
+
+output "location" {
+  value       = azurerm_resource_group.rg.location
+  description = "Resource Group Azure region"
 }
