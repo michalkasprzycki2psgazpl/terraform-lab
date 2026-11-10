@@ -5,7 +5,8 @@
 - Azure Portal → Key Vault → Access control (IAM) → Add role assignment → Key Vault Data Access Administrator → choose service principal used by GitHub Actions
 
 3. INSTALL TOOLS FOR LOCAL TROUBLESHOOTING
-- brew install terraform
+- brew tap hashicorp/tap
+- brew install hashicorp/tap/terraform
 - terraform --version
 - brew install terraform-linters/tap/tflint
 - tflint --version
