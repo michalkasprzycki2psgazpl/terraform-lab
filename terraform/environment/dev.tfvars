@@ -1,9 +1,9 @@
 # Copyright 2025 TechBrain. All rights reserverd.
 #
 # Created on: 2025.12.01
-# Created by: Przemyslaw Chmielecki
-# Modified on: 2026.01.07
-# Modified by: Przemyslaw Chmielecki
+# Created by: Przemyslaw Chmielecki ceo@techbrain.one https://techbrain.one
+# Modified on: 2026.11.07
+# Modified by: Przemyslaw Chmielecki ceo@techbrain.one https://techbrain.one
 
 subscription_id       = "63abcf25-b8df-4c76-8b31-5004c9ba37cd" #PAYG
 prefix                = "ghashopdemo"

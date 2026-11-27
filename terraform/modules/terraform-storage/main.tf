@@ -1,9 +1,9 @@
 # Copyright 2025 TechBrain. All rights reserverd.
 #
 # Created on: 2025.12.01
-# Created by: Przemyslaw Chmielecki
-# Modified on: 2026.01.02
-# Modified by: Przemyslaw Chmielecki
+# Created by: Przemyslaw Chmielecki ceo@techbrain.one https://techbrain.one
+# Modified on: 2026.11.02
+# Modified by: Przemyslaw Chmielecki ceo@techbrain.one https://techbrain.one
 
 # TF and Provider version - needed for TFLint
 terraform {

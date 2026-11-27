@@ -1,9 +1,9 @@
 # Copyright 2025 TechBrain. All rights reserverd.
 #
-# Created on: 2026.01.02
-# Created by: Przemyslaw Chmielecki
-# Modified on: 2026.01.03
-# Modified by: Przemyslaw Chmielecki
+# Created on: 2026.11.02
+# Created by: Przemyslaw Chmielecki ceo@techbrain.one https://techbrain.one
+# Modified on: 2026.11.03
+# Modified by: Przemyslaw Chmielecki ceo@techbrain.one https://techbrain.one
 
 output "rg_name" {
   value       = module.rg.rg_name
