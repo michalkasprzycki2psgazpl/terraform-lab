@@ -2,7 +2,7 @@ name: Build-Terraform-Deploy
 
 on:
   push:
-    branches: ["main", "terraform-upd"]
+    branches: ["main", "terraform-upd", "terraform-upd-simple"]
   workflow_dispatch:
     inputs:
       runTerraformApply:
@@ -113,11 +113,13 @@ jobs:
       - name: Run Checkov
         run: checkov --directory terraform --framework terraform --soft-fail
 
-      - name: Run tfsec
-        uses: aquasecurity/tfsec-action@v1.0.3
+      - name: Run Trivy IaC scan
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
-          working_directory: terraform
-          soft_fail: true
+          scan-type: config
+          scan-ref: terraform
+          format: table
+          exit-code: "0"
 
       #########################################################################
       # TF VALIDATE AND TESTS
