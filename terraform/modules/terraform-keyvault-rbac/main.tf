@@ -8,15 +8,7 @@ terraform {
   }
 }
 
-resource "azurerm_role_assignment" "secrets_user" {
-  name                 = uuidv5("url", "${var.key_vault_id}/${var.principal_id}/${var.role_definition_name}")
-  scope                = var.key_vault_id
-  role_definition_name = var.role_definition_name
-  principal_id         = var.principal_id
-  principal_type       = "ServicePrincipal"
-}
-
 output "role_definition_name" {
-  value       = azurerm_role_assignment.secrets_user.role_definition_name
-  description = "Role assigned to the App Service identity."
+  value       = var.role_definition_name
+  description = "Compatibility label for the access policy permissions; no RBAC role is assigned."
 }

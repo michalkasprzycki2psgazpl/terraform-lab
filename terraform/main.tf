@@ -24,6 +24,8 @@ module "keyvault" {
   location            = var.location
   resource_group_name = module.rg.rg_name
   tenant_id           = data.azurerm_client_config.current.tenant_id
+  app_principal_id    = azurerm_user_assigned_identity.app.principal_id
+  secret_writer_id    = data.azurerm_client_config.current.object_id
   tags                = var.tags
 }
 
@@ -43,7 +45,6 @@ module "keyvault_secret" {
   key_vault_id = module.keyvault.id
   name         = var.key_vault_secret_name
   value        = var.demo_secret_value
-  depends_on   = [module.keyvault_secret_writer_rbac]
 }
 
 ## WEBAPP ##################################################################
@@ -100,21 +101,33 @@ resource "azurerm_linux_web_app" "app" {
 
   tags = var.tags
 
-  depends_on = [azurerm_service_plan.asp, azurerm_application_insights.ai, module.keyvault_rbac]
+  depends_on = [azurerm_service_plan.asp, azurerm_application_insights.ai]
 }
 
 module "keyvault_rbac" {
   source               = "./modules/terraform-keyvault-rbac"
-  key_vault_id         = module.keyvault.id
-  principal_id         = azurerm_user_assigned_identity.app.principal_id
   role_definition_name = "Key Vault Secrets User"
 }
 
 module "keyvault_secret_writer_rbac" {
   source               = "./modules/terraform-keyvault-rbac"
-  key_vault_id         = module.keyvault.id
-  principal_id         = data.azurerm_client_config.current.object_id
   role_definition_name = "Key Vault Secrets Officer"
+}
+
+removed {
+  from = module.keyvault_rbac.azurerm_role_assignment.secrets_user
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.keyvault_secret_writer_rbac.azurerm_role_assignment.secrets_user
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 ## LAW ####################################################################

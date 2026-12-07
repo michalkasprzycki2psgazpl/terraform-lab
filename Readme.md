@@ -29,6 +29,17 @@
    └── variables.tf
 ```
 
+Add in GitHub the secret of AZURE_CREDENTIALS:
+
+```
+{
+    "clientSecret":  "****",
+    "subscriptionId":  "****",
+    "tenantId":  "****",
+    "clientId":  "****"
+}
+```
+
 ---
 
 # 🗺️ Architecture Overview
@@ -55,14 +66,15 @@ flowchart LR
      Plan[App Service Plan<br/>F1]
      App[Linux App Service]
      Identity[User-assigned managed identity]
-     KV[Key Vault<br/>budget secret]
-     RBAC[Key Vault Secrets User<br/>role assignment]
+   KV[Key Vault<br/>training secret]
+   AccessPolicy[Key Vault access policies<br/>no RBAC role assignments]
      Monitor[Application Insights<br/>Log Analytics]
      AVMRG[AVM example Resource Group<br/>empty, no billable services]
 
      RG --> Plan --> App
      App --> Identity
-     Identity --> RBAC --> KV
+   Identity --> AccessPolicy --> KV
+   TF -->|configure policies as Contributor| AccessPolicy
      App --> Monitor
    end
 ```
@@ -79,14 +91,13 @@ flowchart TB
    Root --> LocalRG[Local Resource Group module<br/>existing application RG]
    Root --> LocalKV[Local Key Vault module<br/>existing Key Vault]
    Root --> LocalSecret[Local Key Vault Secret module]
-   Root --> LocalRBAC[Local Key Vault RBAC module]
    Root --> Web[App Service and managed identity]
    AVM --> AzAPI[AzAPI provider used internally by AVM]
    Root --> Backend[azurerm backend block]
    Backend --> State[Azure Storage container<br/>tfstate-gha]
    LocalKV --> LocalSecret
-   LocalKV --> LocalRBAC
-   Web --> LocalRBAC
+   LocalKV --> AccessPolicy[Inline Key Vault access policies]
+   Web --> LocalKV
 ```
 
 ## 3. Flask application and Key Vault secret
@@ -94,6 +105,7 @@ flowchart TB
 ```mermaid
 sequenceDiagram
    actor Visitor
+   actor SmokeTest as HTTP smoke test
    participant Browser
    participant Flask as Flask app
    participant Env as App Service environment
@@ -103,12 +115,12 @@ sequenceDiagram
    Visitor->>Browser: Open shopping list
    Browser->>Flask: GET /
    Flask-->>Browser: Page without budget value
-   Visitor->>Browser: Click Reveal budget
-   Browser->>Flask: POST /reveal-budget
+   Note over Browser,Flask: The shopping-list page has no Reveal budget button
+   SmokeTest->>Flask: POST /reveal-budget (compatibility endpoint)
    Flask->>Env: Read TRAINING_SECRET
    Note over Env,KV: App Service resolves the versionless Key Vault reference
    Env->>Identity: Authenticate as managed identity
-   Identity->>KV: Read secret (Key Vault Secrets User)
+   Identity->>KV: Read secret (Get permission in access policy)
    KV-->>Env: budget=100USD
    Env-->>Flask: Resolved environment variable
    Flask-->>Browser: HTML response with budget, Cache-Control: no-store
@@ -120,13 +132,13 @@ sequenceDiagram
 ### 🐍 **Python Web App**
 
 * Built with **Flask**
-* Simple shopping list UI (+ item add)
+* Simple shopping list UI (+ item add); no Reveal budget button
 
 ---
 
 ### ☁️ **Azure Infrastructure (Terraform)**
 
-All Azure resources are **Free tier**:
+The App Service Plan uses the **F1 Free tier**. Other resources may incur charges:
 
 | Resource                     | Azure Tier | Description                |
 | ---------------------------- | ---------- | -------------------------- |
@@ -134,16 +146,18 @@ All Azure resources are **Free tier**:
 | **App Service**              | Free       | Hosts Flask application    |
 | **Application Insights**     | Free       | Telemetry & monitoring     |
 | **Log Analytics (optional)** | Low-cost   | Diagnostics workspace      |
-| **Key Vault (data source)**  | existing   | Reads `secret1`, `secret2` |
+| **Key Vault**                | Standard   | Stores the training secret |
 
 ### Infrastructure and Versions
 
 - Terraform CLI: `1.17.1` in GitHub Actions; configuration requires Terraform `>=1.11, <2.0`.
-- AzureRM: constrained to `>=4.81, <5.0`, required by the current Key Vault AVM module version. The lock file selects `4.81.0`.
+- AzureRM: constrained to `>=4.81, <5.0`; the lock file selects `4.81.0`.
 - The existing application Resource Group and Key Vault remain managed by the repository's local modules. The AVM example is marked in `terraform/main.tf` and creates a separate empty Resource Group named `<prefix>-avm-example-rg`.
 - The AVM example has telemetry disabled and contains no services. An empty Resource Group has no direct resource charge.
 - The application App Service Plan uses the `F1` SKU in `terraform/environment/dev.tfvars`.
-- The App Service uses a user-assigned managed identity and receives `Key Vault Secrets User` on the existing Key Vault.
+- The App Service uses a user-assigned managed identity with secret `Get`/`List` permissions through an inline Key Vault access policy.
+- The GitHub Actions service principal receives secret-management permissions through an inline Key Vault access policy. Contributor can update the Key Vault resource and its policies; Terraform does not create Azure role assignments or require Owner.
+- Existing role assignments in Terraform state are forgotten without being deleted. Removing any previously-created Azure role assignments is a separate operation requiring an identity with role-assignment delete permission.
 - GitHub Actions provides `DEMO_SECRET_VALUE` as `TF_VAR_demo_secret_value`; the value is stored in Terraform state by the current secret resource.
 - The remote state backend is configured in `terraform/provider.tf` and uses Azure Storage.
 
@@ -151,9 +165,9 @@ The F1 plan does not make every existing resource free. Key Vault, Log Analytics
 
 ### Tests and Scanners
 
-- Python unit tests cover the initial hidden state, reveal POST, missing secret, and unresolved Key Vault reference.
-- Native `terraform test` runs plan-only checks for SKU, HTTPS, managed identity, RBAC, Key Vault reference, AVM module inputs, and resource region.
-- Terratest v2 checks the currently deployed app over HTTPS and posts to `/reveal-budget`. In the workflow it runs after native Terraform tests and before the conditional apply. It reads Terraform output and makes HTTP requests; it does not apply or destroy infrastructure. It therefore checks the existing deployment, not the app artifact built by the current run.
+- Python unit tests cover the initial hidden state, the compatibility reveal POST, missing secret, and unresolved Key Vault reference.
+- Native `terraform test` runs plan-only checks for SKU, HTTPS, managed identity, Key Vault reference, AVM module inputs, and resource region.
+- Terratest v2 checks that the currently deployed app responds over HTTPS. In the workflow it runs after native Terraform tests and before the conditional apply. It reads Terraform output and makes HTTP requests; it does not apply or destroy infrastructure. It therefore checks the existing deployment, not the app artifact built by the current run.
 - TFLint, Checkov, and tfsec run in the Terraform job. Checkov and tfsec are currently configured `soft_fail` while the initial findings are reviewed.
 
 Run application tests locally:
@@ -220,8 +234,8 @@ git push ➜ Pipeline triggers ➜ Build App ➜ Terraform infra ➜ Deploy App
 After deployment:
 
 * App Service runs Flask app
-* App connects to existing Key Vault
-* On UI page load → secrets are fetched live
+* App Service resolves the configured Key Vault reference using its managed identity
+* The shopping-list UI does not render the training secret
 
 ---
 
@@ -241,6 +255,6 @@ After deployment:
 
 - The workflow uses Terraform 1.17.1 and AzureRM 4.x to meet the current AVM module requirements.
 - The AVM example creates a separate, empty resource group named `<prefix>-avm-example-rg`; it does not replace the application's existing resource group and contains no billable services.
-- The Flask page reveals `TRAINING_SECRET` only after a POST to the Reveal budget button. Configure the GitHub Actions secret `DEMO_SECRET_VALUE` with a dummy value such as `budget=100USD`.
-- The demo App Service is public and the button has no user authentication, so never use a real or confidential value. Terraform also stores this secret in its state.
+- The Flask UI has no Reveal budget button. The unauthenticated `POST /reveal-budget` endpoint remains for compatibility with the existing application tests; it is not linked from the page. Configure `DEMO_SECRET_VALUE` with a dummy value such as `budget=100USD`, never a real or confidential value.
+- Terraform stores the training secret in its state. The App Service is public, so treat the compatibility endpoint and demo secret as non-confidential.
 - The existing Key Vault, Log Analytics workspace and Storage account may still incur Azure charges; the F1 App Service Plan does not make the entire stack free.

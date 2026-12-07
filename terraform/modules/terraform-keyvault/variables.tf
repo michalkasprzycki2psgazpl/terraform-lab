@@ -18,6 +18,16 @@ variable "tenant_id" {
   type        = string
 }
 
+variable "app_principal_id" {
+  description = "Object ID of the App Service managed identity."
+  type        = string
+}
+
+variable "secret_writer_id" {
+  description = "Object ID of the Terraform service principal."
+  type        = string
+}
+
 variable "tags" {
   description = "Tags applied to the Key Vault."
   type        = map(string)

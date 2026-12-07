@@ -23,10 +23,6 @@ HTML = """
   <button type=submit>Add</button>
 </form>
 
-<form method=post action="/reveal-budget">
-  <button type=submit>Reveal budget</button>
-</form>
-
 {% if budget is not none %}
   <p id="budget">Budget: <strong>{{ budget }}</strong></p>
 {% endif %}
