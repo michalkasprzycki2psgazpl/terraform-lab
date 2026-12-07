@@ -42,12 +42,15 @@ flowchart LR
    GHA --> Checks[TFLint<br/>Checkov and tfsec]
    Build --> TF[Terraform job<br/>init, validate, plan, test]
    Checks --> TF
-   TF -->|optional apply| Azure
+   TF -->|remote state| TfState
+   TF -->|optional apply| RG
    TF -->|after native tests| TT[Terratest smoke check]
    TF --> Deploy[Deploy ZIP to App Service]
+   Deploy --> App
    Deploy --> TT
-   subgraph Azure[Azure subscription]
-     State[Storage account<br/>remote Terraform state]
+
+   subgraph Azure["Azure subscription"]
+     TfState[Storage account<br/>remote Terraform state]
      RG[Application Resource Group]
      Plan[App Service Plan<br/>F1]
      App[Linux App Service]
@@ -56,6 +59,7 @@ flowchart LR
      RBAC[Key Vault Secrets User<br/>role assignment]
      Monitor[Application Insights<br/>Log Analytics]
      AVMRG[AVM example Resource Group<br/>empty, no billable services]
+
      RG --> Plan --> App
      App --> Identity
      Identity --> RBAC --> KV
@@ -181,11 +185,11 @@ Use either the direct Terraform workflow or the Terragrunt wrapper for an enviro
 
 ---
 
-# 🛠️ Azure DevOps Pipeline (3 Stages)
+# 🛠️ GitHub Actions Pipeline (3 Stages)
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│       Azure DevOps Multi-Stage YAML Pipeline                    │
+│       GitHub Actions Multi-Stage YAML Pipeline                    │
 └─────────────────────────────────────────────────────────────────┘
 
 1️⃣ Build Stage
@@ -230,7 +234,7 @@ After deployment:
 | Infra as Code | Terraform (azurerm provider)       |
 | Hosting       | Azure App Service (Linux F1)       |
 | Monitoring    | Application Insights               |
-| CI/CD         | Azure DevOps YAML Pipelines        |
+| CI/CD         | GitHub Actions YAML Pipelines        |
 | State Backend | Azure Storage (remote tfstate)     |
 
 ## Current Demo Notes
