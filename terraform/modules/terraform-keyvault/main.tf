@@ -14,28 +14,36 @@ resource "azurerm_key_vault" "this" {
   resource_group_name           = var.resource_group_name
   tenant_id                     = var.tenant_id
   sku_name                      = "standard"
-  rbac_authorization_enabled    = false
+  rbac_authorization_enabled    = var.rbac_authorization_enabled
   soft_delete_retention_days    = 7
   purge_protection_enabled      = true
   public_network_access_enabled = true
   tags                          = var.tags
 
-  access_policy {
-    tenant_id          = var.tenant_id
-    object_id          = var.app_principal_id
-    secret_permissions = ["Get", "List"]
+  dynamic "access_policy" {
+    for_each = var.rbac_authorization_enabled ? [] : [var.app_principal_id]
+
+    content {
+      tenant_id          = var.tenant_id
+      object_id          = access_policy.value
+      secret_permissions = ["Get", "List"]
+    }
   }
 
-  access_policy {
-    tenant_id = var.tenant_id
-    object_id = var.secret_writer_id
-    secret_permissions = [
-      "Get",
-      "List",
-      "Set",
-      "Delete",
-      "Recover"
-    ]
+  dynamic "access_policy" {
+    for_each = var.rbac_authorization_enabled ? [] : [var.secret_writer_id]
+
+    content {
+      tenant_id = var.tenant_id
+      object_id = access_policy.value
+      secret_permissions = [
+        "Get",
+        "List",
+        "Set",
+        "Delete",
+        "Recover"
+      ]
+    }
   }
 }
 
@@ -59,9 +67,9 @@ output "vault_uri" {
   description = "Key Vault URI"
 }
 
-output "access_policy_authorization_enabled" {
-  value       = !azurerm_key_vault.this.rbac_authorization_enabled
-  description = "Whether Key Vault uses access policies for data-plane access."
+output "rbac_authorization_enabled" {
+  value       = azurerm_key_vault.this.rbac_authorization_enabled
+  description = "Whether Key Vault uses Azure RBAC for data-plane access."
 }
 
 output "purge_protection_enabled" {

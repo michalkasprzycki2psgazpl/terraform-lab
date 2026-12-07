@@ -50,7 +50,7 @@ Add in GitHub the secret of AZURE_CREDENTIALS:
 flowchart LR
    Dev[Developer] -->|push or manual dispatch| GHA[GitHub Actions]
    GHA --> Build[Build Python package<br/>unittest]
-   GHA --> Checks[TFLint<br/>Checkov and tfsec]
+   GHA --> Checks[TFLint<br/>Checkov and Trivy]
    Build --> TF[Terraform job<br/>init, validate, plan, test]
    Checks --> TF
    TF -->|remote state| TfState
@@ -66,15 +66,18 @@ flowchart LR
      Plan[App Service Plan<br/>F1]
      App[Linux App Service]
      Identity[User-assigned managed identity]
-   KV[Key Vault<br/>training secret]
-   AccessPolicy[Key Vault access policies<br/>no RBAC role assignments]
+   KV[Key Vault<br/>unique name per learner]
+   Roles[Existing RBAC assignments<br/>current dev only]
+   NewKVAccess[Inline access policies<br/>new per-learner vault]
      Monitor[Application Insights<br/>Log Analytics]
      AVMRG[AVM example Resource Group<br/>empty, no billable services]
 
      RG --> Plan --> App
      App --> Identity
-   Identity --> AccessPolicy --> KV
-   TF -->|configure policies as Contributor| AccessPolicy
+   Identity --> Roles --> KV
+   Identity --> NewKVAccess --> KV
+   TF -->|create new vault without RBAC| NewKVAccess
+   TF -.->|no role assignment changes| Roles
      App --> Monitor
    end
 ```
@@ -96,7 +99,8 @@ flowchart TB
    Root --> Backend[azurerm backend block]
    Backend --> State[Azure Storage container<br/>tfstate-gha]
    LocalKV --> LocalSecret
-   LocalKV --> AccessPolicy[Inline Key Vault access policies]
+   LocalKV --> KVAuth[Inline access policies for new vault<br/>existing RBAC for current dev]
+   KVAuth -.-> Web
    Web --> LocalKV
 ```
 
@@ -120,7 +124,7 @@ sequenceDiagram
    Flask->>Env: Read TRAINING_SECRET
    Note over Env,KV: App Service resolves the versionless Key Vault reference
    Env->>Identity: Authenticate as managed identity
-   Identity->>KV: Read secret (Get permission in access policy)
+   Identity->>KV: Read secret (new vault policy or existing dev RBAC)
    KV-->>Env: budget=100USD
    Env-->>Flask: Resolved environment variable
    Flask-->>Browser: HTML response with budget, Cache-Control: no-store
@@ -155,11 +159,14 @@ The App Service Plan uses the **F1 Free tier**. Other resources may incur charge
 - The existing application Resource Group and Key Vault remain managed by the repository's local modules. The AVM example is marked in `terraform/main.tf` and creates a separate empty Resource Group named `<prefix>-avm-example-rg`.
 - The AVM example has telemetry disabled and contains no services. An empty Resource Group has no direct resource charge.
 - The application App Service Plan uses the `F1` SKU in `terraform/environment/dev.tfvars`.
-- The App Service uses a user-assigned managed identity with secret `Get`/`List` permissions through an inline Key Vault access policy.
-- The GitHub Actions service principal receives secret-management permissions through an inline Key Vault access policy. Contributor can update the Key Vault resource and its policies; Terraform does not create Azure role assignments or require Owner.
-- Existing role assignments in Terraform state are forgotten without being deleted. Removing any previously-created Azure role assignments is a separate operation requiring an identity with role-assignment delete permission.
+- The existing Key Vault remains in RBAC authorization mode; Terraform does not attempt to change its permission model.
+- Previously-created App Service and Terraform service principal role assignments remain active in Azure but are detached from Terraform state without deletion. Terraform no longer creates or manages role assignments, avoiding the Owner or User Access Administrator permission required for role assignment changes.
 - GitHub Actions provides `DEMO_SECRET_VALUE` as `TF_VAR_demo_secret_value`; the value is stored in Terraform state by the current secret resource.
 - The remote state backend is configured in `terraform/provider.tf` and uses Azure Storage.
+
+### Deploying a Learner Copy
+
+See [PARTICIPANT_DEPLOYMENT.md](PARTICIPANT_DEPLOYMENT.md) for the per-user naming, Key Vault mode, and state-backend changes needed to deploy a separate copy into the same subscription.
 
 The F1 plan does not make every existing resource free. Key Vault, Log Analytics, Storage, and Application Insights may incur charges depending on use and service limits.
 
@@ -168,7 +175,7 @@ The F1 plan does not make every existing resource free. Key Vault, Log Analytics
 - Python unit tests cover the initial hidden state, the compatibility reveal POST, missing secret, and unresolved Key Vault reference.
 - Native `terraform test` runs plan-only checks for SKU, HTTPS, managed identity, Key Vault reference, AVM module inputs, and resource region.
 - Terratest v2 checks that the currently deployed app responds over HTTPS. In the workflow it runs after native Terraform tests and before the conditional apply. It reads Terraform output and makes HTTP requests; it does not apply or destroy infrastructure. It therefore checks the existing deployment, not the app artifact built by the current run.
-- TFLint, Checkov, and tfsec run in the Terraform job. Checkov and tfsec are currently configured `soft_fail` while the initial findings are reviewed.
+- TFLint, Checkov, and Trivy IaC run in the Terraform job. Checkov and Trivy findings are non-blocking while the initial findings are reviewed.
 
 Run application tests locally:
 

@@ -18,6 +18,11 @@ variable "tenant_id" {
   type        = string
 }
 
+variable "rbac_authorization_enabled" {
+  description = "Whether Key Vault uses Azure RBAC instead of access policies."
+  type        = bool
+}
+
 variable "app_principal_id" {
   description = "Object ID of the App Service managed identity."
   type        = string

@@ -19,14 +19,15 @@ module "rg" {
 
 ## KEY VAULT ###############################################################
 module "keyvault" {
-  source              = "./modules/terraform-keyvault"
-  name                = var.key_vault_name
-  location            = var.location
-  resource_group_name = module.rg.rg_name
-  tenant_id           = data.azurerm_client_config.current.tenant_id
-  app_principal_id    = azurerm_user_assigned_identity.app.principal_id
-  secret_writer_id    = data.azurerm_client_config.current.object_id
-  tags                = var.tags
+  source                     = "./modules/terraform-keyvault"
+  name                       = var.key_vault_name
+  location                   = var.location
+  resource_group_name        = module.rg.rg_name
+  tenant_id                  = data.azurerm_client_config.current.tenant_id
+  rbac_authorization_enabled = var.key_vault_rbac_authorization_enabled
+  app_principal_id           = azurerm_user_assigned_identity.app.principal_id
+  secret_writer_id           = data.azurerm_client_config.current.object_id
+  tags                       = var.tags
 }
 
 ## AVM: SEPARATE EMPTY SANDBOX RESOURCE GROUP (NO BILLABLE RESOURCES) ######

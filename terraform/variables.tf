@@ -78,6 +78,12 @@ variable "key_vault_secret_name" {
   type        = string
 }
 
+variable "key_vault_rbac_authorization_enabled" {
+  description = "Keep Azure RBAC enabled for an existing Key Vault. Set false for a new Contributor-deployed Key Vault using inline access policies."
+  type        = bool
+  default     = false
+}
+
 variable "storage_account_name" {
   description = "The name of the storage account"
   type        = string
